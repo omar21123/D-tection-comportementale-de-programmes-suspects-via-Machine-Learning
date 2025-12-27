@@ -1,0 +1,102 @@
+version: '3.8'
+
+services:
+  # Service de détection en temps réel avec interface Streamlit
+  detector-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: behavioral-detector-ui
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./src:/app/src
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    networks:
+      - detector-network
+    command: streamlit run src/realtime_detector.py --server.port=8501 --server.address=0.0.0.0
+
+  # Service de collecte et génération de datasets
+  dataset-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: behavioral-dataset-generator
+    volumes:
+      - ./data:/app/data
+      - ./src:/app/src
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - detector-network
+    command: python src/dataset_builder.py --benign 10000 --malicious 8000
+    profiles:
+      - tools
+
+  # Service d'entraînement des modèles
+  model-trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: behavioral-model-trainer
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./src:/app/src
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - detector-network
+    command: >
+      python src/model_training.py
+      --benign-jsonl data/benign.jsonl
+      --malicious-jsonl data/malicious.jsonl
+      --window-ms 10000
+      --stride-ms 2000
+      --export-csv data/features.csv
+      --save-models
+      --models-dir models
+    profiles:
+      - tools
+
+  # Service de détection CLI
+  detector-cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: behavioral-detector-cli
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./src:/app/src
+      - .:/app/watch_dir
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TERM=xterm-256color
+    networks:
+      - detector-network
+    stdin_open: true
+    tty: true
+    command: >
+      python src/cli_detector.py
+      --model models/isolationforest.pkl
+      --watch-dir watch_dir
+      --output-jsonl data/live_events.jsonl
+      --threshold 0.5
+      --interval 2.0
+    profiles:
+      - tools
+
+networks:
+  detector-network:
+    driver: bridge
+
+volumes:
+  data:
+  models:
+  logs:
