@@ -47,6 +47,7 @@ def extract_features_for_window(events: List[Dict[str, Any]], window_ms: int = 1
     proc = [e for e in events if e.get("type") == "process"]
     net = [e for e in events if e.get("type") == "network"]
     fil = [e for e in events if e.get("type") == "file"]
+    proc_io = [e for e in events if e.get("type") == "process_io"]
 
     # Process metrics
     cpu_vals = [float(e.get("cpu_percent", 0.0)) for e in proc]
@@ -104,6 +105,18 @@ def extract_features_for_window(events: List[Dict[str, Any]], window_ms: int = 1
     exts = [os.path.splitext(p)[1].lower() for p in file_paths if p]
     ext_distinct = len(set(exts))
 
+    # Process IO metrics (nouveaux features pour détecter lectures/écritures intensives)
+    suspicious_io_counts = [int(e.get("suspicious_io_count", 0)) for e in proc_io]
+    proc_io_read = [float(e.get("total_read_bytes", 0.0)) for e in proc_io]
+    proc_io_write = [float(e.get("total_write_bytes", 0.0)) for e in proc_io]
+
+    suspicious_io_mean, suspicious_io_std, suspicious_io_max = _stats([float(x) for x in suspicious_io_counts])
+    proc_io_read_sum = sum(proc_io_read)
+    proc_io_write_sum = sum(proc_io_write)
+    proc_io_read_rate = proc_io_read_sum / (window_ms / 1000.0)
+    proc_io_write_rate = proc_io_write_sum / (window_ms / 1000.0)
+    proc_io_ratio = (proc_io_write_sum + 1.0) / (proc_io_read_sum + 1.0)
+
     return {
         # Counts
         "count_process": float(len(proc)),
@@ -144,6 +157,14 @@ def extract_features_for_window(events: List[Dict[str, Any]], window_ms: int = 1
         "path_depth_std": depth_std,
         "path_depth_max": depth_max,
         "ext_distinct": float(ext_distinct),
+        # Process IO (nouveaux features pour détecter activité IO suspecte)
+        "count_process_io": float(len(proc_io)),
+        "suspicious_io_mean": suspicious_io_mean,
+        "suspicious_io_std": suspicious_io_std,
+        "suspicious_io_max": suspicious_io_max,
+        "proc_io_read_rate": proc_io_read_rate,
+        "proc_io_write_rate": proc_io_write_rate,
+        "proc_io_ratio": proc_io_ratio,
     }
 
 

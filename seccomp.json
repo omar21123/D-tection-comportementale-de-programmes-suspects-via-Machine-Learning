@@ -1,0 +1,10 @@
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "archMap": [
+    { "architecture": "SCMP_ARCH_X86_64", "subArchitectures": [ "SCMP_ARCH_X86", "SCMP_ARCH_X32" ] }
+  ],
+  "syscalls": [
+    { "names": [ "read", "write", "close", "close_range", "prctl", "fstat", "lseek", "mmap", "mprotect", "munmap", "brk", "rt_sigaction", "rt_sigprocmask", "clone", "fork", "vfork", "execve", "exit", "wait4", "kill", "uname", "fcntl", "getpid", "getppid", "getuid", "geteuid", "getgid", "getegid", "gettid", "sysinfo", "times", "stat", "lstat", "openat", "pipe", "dup", "dup2", "dup3", "socket", "connect", "accept", "accept4", "bind", "listen", "getsockname", "getsockopt", "setsockopt", "sendto", "recvfrom", "sendmsg", "recvmsg", "shutdown", "readlink", "readlinkat", "pselect6", "poll", "ppoll", "epoll_create1", "epoll_ctl", "epoll_wait", "eventfd2", "timerfd_create", "timerfd_settime", "timerfd_gettime", "getrandom", "prlimit64", "sched_yield", "nanosleep", "clock_gettime", "clock_getres", "clock_nanosleep", "getcwd", "chdir", "fchmod", "chmod", "rename", "renameat", "mkdir", "mkdirat", "rmdir", "unlink", "unlinkat", "statfs", "ftruncate", "truncate", "fadvise64", "set_robust_list", "pread64", "pwrite64" ], "action": "SCMP_ACT_ALLOW" },
+    { "names": [ "ptrace", "mount", "umount2", "kexec_file_load", "bpf", "swapon", "swapoff" ], "action": "SCMP_ACT_ERRNO" }
+  ]
+}

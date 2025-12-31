@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Service de détection en temps réel avec interface Streamlit
   detector-ui:
@@ -19,6 +17,8 @@ services:
     restart: unless-stopped
     networks:
       - detector-network
+    security_opt:
+      - seccomp:./seccomp.json
     command: streamlit run src/realtime_detector.py --server.port=8501 --server.address=0.0.0.0
 
   # Service de collecte et génération de datasets
@@ -34,6 +34,8 @@ services:
       - PYTHONUNBUFFERED=1
     networks:
       - detector-network
+    security_opt:
+      - seccomp:./seccomp.json
     command: python src/dataset_builder.py --benign 10000 --malicious 8000
     profiles:
       - tools
@@ -52,6 +54,8 @@ services:
       - PYTHONUNBUFFERED=1
     networks:
       - detector-network
+    security_opt:
+      - seccomp:./seccomp.json
     command: >
       python src/model_training.py
       --benign-jsonl data/benign.jsonl
@@ -80,6 +84,8 @@ services:
       - TERM=xterm-256color
     networks:
       - detector-network
+    security_opt:
+      - seccomp:./seccomp.json
     stdin_open: true
     tty: true
     command: >
@@ -91,6 +97,47 @@ services:
       --interval 2.0
     profiles:
       - tools
+
+  es-exporter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: behavioral-es-exporter
+    volumes:
+      - ./data:/app/data
+      - ./src:/app/src
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - detector-network
+    security_opt:
+      - seccomp:./seccomp.json
+    command: >
+      python src/exporters/elasticsearch_exporter.py
+      --jsonl data/live_events.jsonl
+      --index behavior-events
+      --es-url http://elasticsearch:9200
+      --bulk-size 1000
+    profiles:
+      - tools
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.1
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    networks:
+      - detector-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
 
 networks:
   detector-network:
